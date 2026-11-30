@@ -172,13 +172,7 @@ Create your environment file with the `env.sh` script, passing your client and s
 ./env.sh --site-url https://client.example.com --api-url https://server.example.com
 ```
 
-This will copy `docker/.env.example` to `docker/.env` and fill in everything that can be generated. Feel free to inspect the `.env` file after running the script to see which values were set.
-
-Next, you will need to set some values yourself, such as the admin password.
-
-```bash
-nano ./docker/.env
-```
+This will copy `docker/.env.example` to `docker/.env` and fill in everything that can be safely generated without user input.
 
 If you plan to use [SAML single sign-on](#set-up-saml-single-sign-on), add `--saml` to generate the signing key now. The script will not overwrite any non-default values and is safe to re-run on an existing `.env` file.
 
@@ -192,7 +186,9 @@ You may wish to update `config.local.json` with your branding, such as site name
 
 ### 5. Critical Environment Variables
 
-Update these required values in your `.env` file.
+Some environment variables need to be manually set, such as passwords and Trigger-related fields.
+
+Update these required values in your `.env` file:
 
 #### Logins and Passwords
 
