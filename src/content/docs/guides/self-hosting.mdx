@@ -569,10 +569,10 @@ chmod +x upgrade.sh
 ./upgrade.sh
 ```
 
-`env.sh` updates `docker/.env` for the new release without touching values you've set:
+`env.sh` will update `docker/.env` for the new release without touching values you've set:
 
-- Variables that have been renamed are renamed in place and keep their values. The script prints each rename.
-- Variables that are new in `.env.example` are added to the end of the file with their default values, and the script lists them. Check each one: some defaults are placeholders that need a real value before you continue.
+- Variables that have been renamed are renamed in place and keep their values. You will be notified with a list at the end.
+- Variables that are new in `.env.example` are added to the end of the file with their default values.
 
 Building the new image and applying migrations usually takes a few minutes.
 
