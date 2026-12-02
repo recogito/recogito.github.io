@@ -166,12 +166,15 @@ git clone --depth 1 https://github.com/recogito/recogito-studio.git
 cd ./recogito-studio
 ```
 
-Copy and edit environment variables:
+Create your environment file with the `env.sh` script, passing your client and server URLs:
 
 ```bash
-cp ./docker/.env.example ./docker/.env
-nano ./docker/.env
+./env.sh --site-url https://client.example.com --api-url https://server.example.com
 ```
+
+This will copy `docker/.env.example` to `docker/.env` and fill in everything that can be safely generated without user input.
+
+If you plan to use [SAML single sign-on](#set-up-saml-single-sign-on), add `--saml` to generate the signing key now. The script will not overwrite any non-default values and is safe to re-run on an existing `.env` file.
 
 Copy the default config:
 
@@ -183,65 +186,19 @@ You may wish to update `config.local.json` with your branding, such as site name
 
 ### 5. Critical Environment Variables
 
+Some environment variables need to be manually set, such as passwords and Trigger-related fields.
+
 Update these required values in your `.env` file:
 
-#### Passwords and Secrets
-
-Some values are **passwords you choose** (you'll log in with them); the rest are **random secrets** you generate with a command and never type by hand.
+#### Logins and Passwords
 
 All passwords in this file should avoid [characters that break Bash scripts](https://mywiki.wooledge.org/BashGuide/SpecialCharacters). If you're using a password generator, make sure to disable special characters.
-
-Logins and passwords you choose:
 
 - `DASHBOARD_PASSWORD` <Badge text="required" variant="caution" size="small" /> — Supabase Studio login (must include at least one letter)
 - `DASHBOARD_USERNAME` <Badge text="optional" variant="note" size="small" /> — username for the Supabase Studio login. Defaults to `supabase`.
 - `ORG_ADMIN_PW` <Badge text="required" variant="caution" size="small" /> — password for the initial admin user (`admin@example.com`)
 - `S3_ACCESS_KEY` / `S3_SECRET_KEY` <Badge text="required" variant="caution" size="small" /> — your login for the RustFS object storage console. The secret key must be at least 8 characters.
 - `PGADMIN_ADMIN_EMAIL` / `PGADMIN_ADMIN_PASSWORD` <Badge text="required" variant="caution" size="small" /> — your login for pgAdmin. The email must be a valid address format, or the container won't start.
-
-Random secrets (run the command and paste the output):
-
-- `POSTGRES_PASSWORD` <Badge text="required" variant="caution" size="small" /> — `openssl rand -hex 24` (hex avoids characters that break Postgres connection strings)
-- `VAULT_ENC_KEY` <Badge text="required" variant="caution" size="small" /> — `openssl rand -hex 16` (32 characters)
-- `INVITE_CRYPTO_KEY` <Badge text="required" variant="caution" size="small" /> — `openssl rand -base64 32`
-- `ROOM_SECRET` <Badge text="required" variant="caution" size="small" /> — `openssl rand -base64 24`
-
-Identifier:
-
-- `POOLER_TENANT_ID` <Badge text="required" variant="caution" size="small" /> — any unique string, e.g. `recogito`
-
-#### JWT Secret and API Keys
-
-Recogito uses Supabase's legacy JWT-based keys. First, generate a `JWT_SECRET` and set it in your `.env`:
-
-```bash
-openssl rand -base64 36
-```
-
-`ANON_KEY` and `SERVICE_ROLE_KEY` are JWTs signed with that secret. From your `recogito-studio` directory, with `JWT_SECRET` already set in `docker/.env`:
-
-```bash
-JWT_SECRET="$(grep '^JWT_SECRET=' docker/.env | cut -d= -f2-)" node -e '
-const c = require("crypto");
-const iat = Math.floor(Date.now() / 1000);
-const exp = iat + 60 * 60 * 24 * 365 * 10; // 10 years
-const enc = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const sign = (role) => {
-  const data = enc({ alg: "HS256", typ: "JWT" }) +
-    "." + enc({ role, iss: "supabase", iat, exp });
-  return data + "." + c.createHmac("sha256", process.env.JWT_SECRET).update(data).digest("base64url");
-};
-console.log("ANON_KEY=" + sign("anon"));
-console.log("SERVICE_ROLE_KEY=" + sign("service_role"));
-'
-```
-
-Copy the two printed values into `ANON_KEY` and `SERVICE_ROLE_KEY` in your `.env`.
-
-#### URLs
-
-- `SITE_URL` <Badge text="required" variant="caution" size="small" /> — your client domain (`https://client.example.com`)
-- `API_EXTERNAL_URL` <Badge text="required" variant="caution" size="small" /> — your server domain (`https://server.example.com`)
 
 #### Background Jobs (Trigger.dev)
 
@@ -271,7 +228,7 @@ Set these to your provider's credentials:
 Recogito offers the ability to connect users via SAML: [Set Up SAML Single Sign-On](#set-up-saml-single-sign-on).
 
 - `SAML_ENABLED` <Badge text="optional" variant="note" size="small" /> — set to `true` to enable SAML sign-in
-- `SAML_PRIVATE_KEY` <Badge text="optional" variant="note" size="small" /> — the private key Recogito Studio will use to sign SAML requests. Required when `SAML_ENABLED` is `true`.
+- `SAML_PRIVATE_KEY` <Badge text="optional" variant="note" size="small" /> — the private key Recogito Studio will use to sign SAML requests. Required when `SAML_ENABLED` is `true`. `./env.sh --saml` generates it and sets `SAML_ENABLED=true`.
 
 #### Plugins
 
@@ -280,15 +237,6 @@ Recogito offers the ability to connect users via SAML: [Set Up SAML Single Sign-
 #### Test Banner
 
 - `PUBLIC_TEST_BANNER` <Badge text="optional" variant="note" size="small" /> — set to `true` to show a banner on every page warning that this is a test environment and any data is temporary. Defaults to `false`.
-
-#### Duplicated variables
-
-Some values need to be duplicated in other parts of the `.env` file.
-
-- `PUBLIC_SUPABASE` <Badge text="required" variant="caution" size="small" /> - copy the value from `API_EXTERNAL_URL`
-- `PUBLIC_SUPABASE_API_KEY` <Badge text="required" variant="caution" size="small" /> - copy the value from `ANON_KEY`
-- `PUBLIC_IIIF_CANTALOUPE_PATH` <Badge text="required" variant="caution" size="small" /> - copy `API_EXTERNAL_URL` and append `/iiif/2`
-- `SUPABASE_SERVICE_KEY` <Badge text="required" variant="caution" size="small" /> - copy the value from `SERVICE_ROLE_KEY`
 
 ### 6. Configure Nginx Routes
 
@@ -444,20 +392,13 @@ You'll need:
 
 ### 1. Generate a signing key and enable SAML
 
-Generate a key:
+From the root of the `recogito-studio` repository, run:
 
 ```bash
-openssl genrsa 2048 | openssl rsa -outform DER -traditional | base64 | tr -d '\n'
+./env.sh --saml
 ```
 
-On macOS, remove `-traditional` from the command.
-
-Add the output to `docker/.env` and turn SAML on:
-
-```bash
-SAML_ENABLED=true
-SAML_PRIVATE_KEY=MIIEow...   # the output from the command above
-```
+This generates `SAML_PRIVATE_KEY` and sets `SAML_ENABLED=true` in `docker/.env`.
 
 Keep a copy of this key with your other secrets. If you replace it, give your IdP the updated metadata from Step 3.
 
@@ -607,7 +548,7 @@ The `recogito-studio` repo includes an `upgrade.sh` script that performs the ful
 ### Coming From a Pre-1.12 Version
 
 - **Config file.** Copy your `docker/config/config.json` to `docker/config/config.local.json` before pulling. Once that's finished, you're free to `git restore` the original `docker/config/config.json` to make future `git pull`s simpler.
-- **Object storage console.** MinIO has been replaced by RustFS, and the Nginx template is now `nginx.rustfs.example.com`. If you proxy the storage console, compare your existing site config against the new template.
+- **Object storage console.** MinIO has been replaced by RustFS, and the Nginx template is now `nginx.rustfs.example.com`. `env.sh` renames `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` to `S3_ACCESS_KEY` and `S3_SECRET_KEY` for you. If you proxy the storage console, compare your existing site config against the new template.
 
 ### Running the Upgrade
 
@@ -617,8 +558,8 @@ From the root of your `recogito-studio` repo:
 # Get the latest self-hosting repo (including the upgrade script)
 git pull
 
-# Add any newly required variables from .env.example to your .env
-diff ./docker/.env.example ./docker/.env
+# Rename changed variables and add new ones from .env.example
+./env.sh
 
 # Merge in any upstream changes to config.json
 diff ./docker/config/config.json ./docker/config/config.local.json
@@ -627,6 +568,11 @@ diff ./docker/config/config.json ./docker/config/config.local.json
 chmod +x upgrade.sh
 ./upgrade.sh
 ```
+
+`env.sh` will update `docker/.env` for the new release without touching values you've set:
+
+- Variables that have been renamed are renamed in place and keep their values. You will be notified with a list at the end.
+- Variables that are new in `.env.example` are added to the end of the file with their default values.
 
 Building the new image and applying migrations usually takes a few minutes.
 
