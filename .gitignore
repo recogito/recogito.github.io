@@ -21,11 +21,7 @@ pnpm-debug.log*
 .DS_Store
 
 # VSCode
-.vscode 
-
-
-# Local Netlify folder
-.netlify/state.json
+.vscode
 
 .claude
 .idea
