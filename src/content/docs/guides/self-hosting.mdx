@@ -18,14 +18,18 @@ These instructions cover self-hosting Recogito Studio with [Docker](https://www.
 
 ## System Architecture
 
-Self-hosted Recogito Studio runs as a set of Docker containers: the Astro client, a Supabase/Postgres backend (with RustFS object storage and a Cantaloupe IIIF server), and Portainer for container management. See the [architecture overview](/guides/overview/#architecture-overview) for the high-level model, or the [reference docs](/reference/server-architecture/) for detail.
+Self-hosted Recogito Studio runs as a set of Docker containers: the Astro client, a Supabase/Postgres backend (with RustFS object storage and a Cantaloupe IIIF server), and Portainer for container management. Project import/export runs as background jobs on a Postgres queue, worked by an Edge Function, so it needs no extra setup. See the [architecture overview](/guides/overview/#architecture-overview) for the high-level model, or the [reference docs](/reference/server-architecture/) for detail.
 
 ![System Diagram](../../../assets/guides/system-diagram.svg)
 
 ### Additional Services
 
-- **Trigger.dev** — Background job system required for project import/export. See [Set Up Trigger.dev](#set-up-triggerdev).
-- **Stanford CoreNLP** — Natural language processor (optional). This is reqiured for the [NER plugin](https://github.com/recogito/plugin-ner). The NER plugin also requires its own Trigger.dev project, with that project's secret key set in `TRIGGER_NER_SECRET_KEY`. See [the NER plugin's README](https://github.com/recogito/plugin-ner).
+These are not part of the installed stack. You only need them for the [NER plugin](https://github.com/recogito/plugin-ner):
+
+- **Stanford CoreNLP** — Natural language processor. Run it yourself, on the same or a separate server.
+- **Trigger.dev** — Background job system that runs the NER plugin's tasks. Use managed [Trigger.dev Cloud](https://trigger.dev/) or [self-host](https://trigger.dev/docs/self-hosting/overview) your own instance, then set the [NER plugin variables](#ner-plugin) in `docker/.env`.
+
+See [the NER plugin's README](https://github.com/recogito/plugin-ner) for setup.
 
 ### Domains and DNS
 
@@ -40,7 +44,7 @@ The other three are operator-only management UIs. Give them hostnames if you wan
 - `pgadmin.example.com` — Database administration
 - `rustfs.example.com` — Object storage console
 
-If you [self-host Trigger.dev](#set-up-triggerdev) and expose it over the web, add one more, such as `trigger.example.com`.
+If you self-host Trigger.dev for the [NER plugin](#additional-services) and expose it over the web, add one more, such as `trigger.example.com`.
 
 The subdomain names are conventions, not requirements. You choose the base domain and the hostnames—they are wired up through your `.env` (`SITE_URL`, `API_EXTERNAL_URL`) and the Nginx site configs, so nothing is hardcoded.
 
@@ -186,7 +190,7 @@ You may wish to update `config.local.json` with your branding, such as site name
 
 ### 5. Critical Environment Variables
 
-Some environment variables need to be manually set, such as passwords and Trigger-related fields.
+Some environment variables need to be manually set, such as passwords and SMTP settings.
 
 Update these required values in your `.env` file:
 
@@ -199,15 +203,6 @@ All passwords in this file should avoid [characters that break Bash scripts](htt
 - `ORG_ADMIN_PW` <Badge text="required" variant="caution" size="small" /> — password for the initial admin user (`admin@example.com`)
 - `S3_ACCESS_KEY` / `S3_SECRET_KEY` <Badge text="required" variant="caution" size="small" /> — your login for the RustFS object storage console. The secret key must be at least 8 characters.
 - `PGADMIN_ADMIN_EMAIL` / `PGADMIN_ADMIN_PASSWORD` <Badge text="required" variant="caution" size="small" /> — your login for pgAdmin. The email must be a valid address format, or the container won't start.
-
-#### Background Jobs (Trigger.dev)
-
-See [Set Up Trigger.dev](#set-up-triggerdev) for how to obtain these.
-
-- `TRIGGER_PROJECT_ID` <Badge text="required" variant="caution" size="small" /> — project ref from the Trigger.dev dashboard
-- `TRIGGER_SECRET_KEY` <Badge text="required" variant="caution" size="small" /> — secret key from the Trigger.dev dashboard
-- `TRIGGER_SERVER_URL` <Badge text="optional" variant="note" size="small" /> — your instance URL; only when self-hosting Trigger.dev. Omit to use Trigger.dev Cloud.
-- `TRIGGER_NER_SECRET_KEY` <Badge text="optional" variant="note" size="small" /> — secret key of the NER plugin's separate Trigger.dev project; only when using the [NER plugin](#additional-services)
 
 #### Email (SMTP)
 
@@ -233,6 +228,13 @@ Recogito offers the ability to connect users via SAML: [Set Up SAML Single Sign-
 #### Plugins
 
 - `INSTALLED_PLUGINS` <Badge text="optional" variant="note" size="small" /> — plugins to install and compile into the client, as a comma- or space-separated list of NPM package names or GitHub repositories. See the [Plugins guide](/guides/plugins/) for the entry format and the available packages.
+
+#### NER Plugin
+
+Only needed if you install the [NER plugin](#additional-services). These are built into the client image, so run `./upgrade.sh` after changing them.
+
+- `TRIGGER_NER_SECRET_KEY` <Badge text="optional" variant="note" size="small" /> — secret key of the NER plugin's Trigger.dev project
+- `TRIGGER_SERVER_URL` <Badge text="optional" variant="note" size="small" /> — your instance URL; only when self-hosting Trigger.dev. Omit to use Trigger.dev Cloud.
 
 #### Test Banner
 
@@ -327,51 +329,13 @@ Certbot installs a timer to renew certificates automatically. Confirm it works w
 
 ### 8. Run Installation
 
-If you want project import/export, finish steps 1 and 2 of [Set Up Trigger.dev](#set-up-triggerdev) first so the client starts with your Trigger.dev values. If you are using SAML, finish steps 1 and 2 of [Set Up SAML Single Sign-On](#set-up-saml-single-sign-on) first.
+If you are using SAML, finish steps 1 and 2 of [Set Up SAML Single Sign-On](#set-up-saml-single-sign-on) first.
 
 Execute the installation script:
 
 ```bash
 sudo bash ./install-self-hosted-docker.sh
 ```
-
-## Set Up Trigger.dev
-
-Recogito Studio runs **project import and export** as background jobs on [Trigger.dev](https://trigger.dev/), so a Trigger.dev project is required for those features (annotation and the rest of the app work without it). You can use **managed Trigger.dev Cloud** or **self-host** your own instance. Complete this before running the install script so the client starts with the correct values, or restart the `client` container afterward.
-
-1. **Get a Trigger.dev instance.**
-
-   - _Managed:_ sign up for [Trigger.dev Cloud](https://trigger.dev/).
-   - _Self-hosted:_ follow the [Trigger.dev Docker guide](https://trigger.dev/docs/self-hosting/docker) (see the [self-hosting overview](https://trigger.dev/docs/self-hosting/overview) for architecture). Run it on the same or a separate server; to reach it over the web, proxy it with Nginx + TLS at a hostname such as `trigger.example.com`. Pin the instance to a version compatible with the client's `@trigger.dev/sdk` (see [`package.json`](https://github.com/recogito/recogito-client/blob/main/package.json)).
-
-2. **Create a project** in the Trigger.dev dashboard and generate a secret key, then set the [Trigger.dev variables](#background-jobs-triggerdev) in `docker/.env`.
-
-3. **Deploy the import/export tasks** to your project. This is done from a checkout of [`recogito-client`](https://github.com/recogito/recogito-client), which is a different repo from `recogito-studio` (the install script only clones it temporarily):
-
-   ```bash
-   git clone --single-branch --branch main --depth 1 https://github.com/recogito/recogito-client.git
-   cd recogito-client
-   npm install
-   ```
-
-   The deploy reads its settings from a `.env` file in that checkout and copies the service key into your Trigger.dev project, so create one with the same values as your `docker/.env`:
-
-   ```bash
-   TRIGGER_PROJECT_ID=proj_...          # same as docker/.env
-   SUPABASE_SERVICE_KEY=...             # same as docker/.env
-   # IIIF_KEY=...                       # only if you use FairImage instead of the bundled Cantaloupe
-   ```
-
-   Then log in and deploy:
-
-   ```bash
-   npx trigger.dev@latest login          # self-hosted: add -a https://trigger.example.com
-   npx trigger.dev@latest deploy -c ./trigger.config.ts
-   ```
-
-   Self-hosted deploys also require Docker registry access—see the [Trigger.dev deployment docs](https://trigger.dev/docs/self-hosting/docker) for the `docker login` step.
-
-   Redeploy the tasks after each Recogito Studio upgrade so they match the client version.
 
 ## Set Up SAML Single Sign-On
 
