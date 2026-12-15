@@ -4,14 +4,14 @@ description: Complete guide for self-hosting Recogito Studio on Ubuntu Linux usi
 sidebar:
   order: 3
   badge:
-    text: v1.12
+    text: v1.13
     variant: note
 ---
 
 import { Badge } from '@astrojs/starlight/components';
 
 :::note[Documentation Version]
-This guide is written for **Recogito Studio v1.12** and later. If you're working with an earlier version, some steps may differ.
+This guide is written for **Recogito Studio v1.13** and later. If you're working with an earlier version, some steps may differ.
 :::
 
 These instructions cover self-hosting Recogito Studio with [Docker](https://www.docker.com/), [Docker Compose](https://docs.docker.com/compose/), and [Nginx](https://nginx.org). Because everything runs in Docker behind Nginx, you can use any server that meets the [system requirements](#system-requirements), including a cloud VM (DigitalOcean, AWS EC2, Hetzner, Linode, etc.) or your own hardware. The steps assume a Debian-based distribution and were written against Ubuntu 26.04 LTS; many earlier versions will likely work as well.
@@ -507,7 +507,7 @@ Check the [latest release](https://github.com/recogito/recogito-studio/releases)
 
 The `recogito-studio` repo includes an `upgrade.sh` script that performs the full upgrade for you: it pulls the latest client and server code, applies your config, rebuilds the client image, backs up the database, pushes database schema changes, and restarts the containers. It also applies any relevant one-time Docker upgrades, such as major Postgres versions or migrations from one image to another.
 
-### Coming From a Pre-1.12 Version
+### Coming From a Pre-1.13 Version
 
 - **Config file.** Copy your `docker/config/config.json` to `docker/config/config.local.json` before pulling. Once that's finished, you're free to `git restore` the original `docker/config/config.json` to make future `git pull`s simpler.
 - **Object storage console.** MinIO has been replaced by RustFS, and the Nginx template is now `nginx.rustfs.example.com`. `env.sh` renames `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` to `S3_ACCESS_KEY` and `S3_SECRET_KEY` for you. If you proxy the storage console, compare your existing site config against the new template.
